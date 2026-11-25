@@ -1,7 +1,8 @@
 // voting2.js
 // Created by Ada <ada@thingvellir.net> 2026-11-15
 // SPDX-License-Identifier: CC0-1.0
-// Usage: Server script on Empty entity
+// Usage: ~~Server script on Empty entity~~
+//        Run from voting2Interface.js, since the script server is still unstable
 module.exports = (class {
 	/** Widget color presets */
 	COLORS = {
@@ -48,25 +49,52 @@ module.exports = (class {
 	/** @type {string} */
 	topicText;
 
-	/** @type {boolean} */
-	anonymousVoting = true;
-	/** @type {Uuid} */
-	cbAnonymous;
-
 	/** @type {Uuid} */
 	btFinishRound;
 
-	/** @type {Uuid} */
-	btYes;
-	/** @type {Uuid} */
-	btAbstain;
-	/** @type {Uuid} */
-	btNo;
+    /** @type {Map<Uuid, string>} */
+    optionButtons = new Map();
 
-	resetVotes() {
+    /** @param {Array<string>} options */
+	resetVotes(options) {
 		for (const { label } of this.castVotes.values()) {
 			Entities.deleteEntity(label);
 		}
+
+        for (const button of this.optionButtons.keys()) {
+            Entities.deleteEntity(button);
+        }
+
+        this.optionButtons.clear();
+
+        const padding = 0.05;
+        let buttonH = Math.min(3, options.length);
+        let buttonWidth = (this.TOPIC_WIDTH / buttonH);
+
+        for (const [i, option] of options.entries()) {
+            const xIndex = i % buttonH;
+            const yIndex = Math.floor(i / buttonH);
+
+            const x = ((this.TOPIC_WIDTH - buttonWidth) / -2) + (buttonWidth * xIndex);
+            const y = (this.BUTTON_HEIGHT + padding) * -yIndex;
+
+            this.optionButtons.set(Entities.addEntity({
+                type: "Empty",
+                parentID: this.id,
+                localPosition: [x, y - (this.BUTTON_HEIGHT / 2) - padding, 0],
+                ignorePickIntersection: true,
+                grab: { grabbable: false },
+                script: Script.resolvePath("./button.js"),
+                userData: JSON.stringify({
+                    backgroundColor: this.COLORS.button_bg,
+                    textColor: this.COLORS.button_fg,
+                    dimensions: [buttonWidth - padding, this.BUTTON_HEIGHT, 0],
+                    text: option,
+                    lineHeight: 0.17,
+                    localAnimation: true,
+                }),
+            }), option);
+        }
 
 		this.castVotes = new Map();
 		this.canVote = true;
@@ -75,24 +103,29 @@ module.exports = (class {
 	}
 
 	finishRound() {
+        if (!this.canVote) { return; }
+
 		this.canVote = false;
 
-		let yesVotes = 0;
-		let abstainVotes = 0;
-		let noVotes = 0;
+        /** @type {Map<string, number>} */
+		let votes = new Map();
+
+        for (const option of this.optionButtons.values()) {
+            votes.set(option, 0);
+        }
 
 		for (const { state } of this.castVotes.values()) {
-			if (state === "yes") {
-				yesVotes += 1;
-			} else if (state === "abstain") {
-				abstainVotes += 1;
-			} else if (state === "no") {
-				noVotes += 1;
-			}
+            votes.set(state, votes.get(state) + 1);
 		}
 
+        let strings = [];
+
+        for (const [option, count] of votes) {
+            strings.push(`${option}: ${count}`);
+        }
+
 		Entities.editEntity(this.lbTopic, {
-			text: `${this.topicText}\n\nYes: ${yesVotes}\nAbstain: ${abstainVotes}\nNo: ${noVotes}`,
+			text: `${this.topicText}\n\n${strings.join("  ")}`,
 		});
 	}
 
@@ -108,43 +141,11 @@ module.exports = (class {
 		if (this.castVotes.has(voterID)) {
 			let data = this.castVotes.get(voterID);
 			data.state = state;
-
-			if (!this.anonymousVoting) {
-				let stateColor;
-
-				if (state === "yes") {
-					stateColor = this.COLORS.button_bg_yes.map(x => x * 255);
-				} else if (state === "no") {
-					stateColor = this.COLORS.button_bg_no.map(x => x * 255);
-				} else {
-					stateColor = this.COLORS.button_bg.map(x => x * 255);
-				}
-
-				stateColor = stateColor.slice(0, 3);
-				console.log(voterName, stateColor);
-
-				Entities.editEntity(data.label, { backgroundColor: stateColor });
-			}
 		} else {
 			let data = {
 				voterName,
 				state,
 			};
-
-			let stateColor;
-
-			if (this.anonymousVoting) {
-				stateColor = this.COLORS.base_bg;
-			} else if (state === "yes") {
-				stateColor = this.COLORS.button_bg_yes.map(x => x * 255);
-			} else if (state === "no") {
-				stateColor = this.COLORS.button_bg_no.map(x => x * 255);
-			} else {
-				stateColor = this.COLORS.button_bg.map(x => x * 255);
-			}
-
-			stateColor = stateColor.slice(0, 3);
-			console.log(voterName, stateColor);
 
 			const padding = 0.05;
 			const width = 1.5 - (padding * 2);
@@ -164,7 +165,7 @@ module.exports = (class {
 				grab: { grabbable: false },
 				localDimensions: [width, height, 0],
 				localPosition: [x, y, 0],
-				backgroundColor: stateColor,
+				backgroundColor: this.COLORS.base_bg,
 				textColor: this.COLORS.base_fg,
 				textAlpha: 0.99,
 				text: voterName,
@@ -172,6 +173,7 @@ module.exports = (class {
 				verticalAlignment: "center",
 				horizontalAlignment: "center",
 				collisionless: true,
+                leftMargin: 0.02,
 			});
 
 			this.castVotes.set(voterID, data);
@@ -195,7 +197,7 @@ module.exports = (class {
 			backgroundColor: this.COLORS.base_bg,
 			textColor: this.COLORS.base_fg,
 			textAlpha: 0.99,
-			text: `Vote manager instructions:\nSend "Voting-Topic: <topic>" in chat to set a new topic.\nPress the "Finish round" button to lock in the final votes.`,
+			text: `Instructions:\n\nSend "Voting-Topic: <topic>" in chat to set a new topic.\n\nUse "Voting-Topic(option a;option b;etc): <topic>" for custom options.\n\nPress the "Finish round" button to lock in the final votes.`,
 			leftMargin: 0.05,
 			rightMargin: 0.05,
 			topMargin: 0.05,
@@ -205,96 +207,34 @@ module.exports = (class {
 			collisionless: true,
 		});
 
-		this.cbAnonymous = Entities.addEntity({
-			type: "Empty",
-			fadeInMode: "disabled",
-			fadeOutMode: "disabled",
-			parentID: this.id,
-			localPosition: [(this.TOPIC_WIDTH / 2) + 0.1, this.TOPIC_HEIGHT + 0.1, 0.0],
-			ignorePickIntersection: true,
-			grab: { grabbable: false },
-			script: Script.resolvePath("./checkbox.js"),
-			userData: JSON.stringify({
-				checked: this.anonymousVoting,
-				text: "Anonymous Voting",
-				width: 1,
-			}),
-		});
-
 		this.btFinishRound = Entities.addEntity({
 			type: "Empty",
 			parentID: this.id,
-			localPosition: [-(this.TOPIC_WIDTH - 1) / 2, this.TOPIC_HEIGHT + 0.1, 0.0],
+			localPosition: [-(this.TOPIC_WIDTH - 1) / 2, this.TOPIC_HEIGHT + 0.15, 0.0],
 			ignorePickIntersection: true,
 			grab: { grabbable: false },
 			script: Script.resolvePath("./button.js"),
 			userData: JSON.stringify({
 				backgroundColor: this.COLORS.button_bg,
 				textColor: this.COLORS.button_fg,
-				dimensions: [1, 0.1, 0],
+				dimensions: [1, 0.15, 0],
 				text: "Finish round",
-				lineHeight: 0.08,
-			}),
-		});
-
-		const buttonPadding = 0.05;
-		const buttonWidth = (this.TOPIC_WIDTH - (buttonPadding * 2)) / 3;
-
-		this.btYes = Entities.addEntity({
-			type: "Empty",
-			parentID: this.id,
-			localPosition: [-(buttonWidth + buttonPadding), -((this.BUTTON_HEIGHT / 2) + 0.05), 0.0],
-			ignorePickIntersection: true,
-			grab: { grabbable: false },
-			script: Script.resolvePath("./button.js"),
-			userData: JSON.stringify({
-				backgroundColor: this.COLORS.button_bg_yes,
-				textColor: this.COLORS.button_fg,
-				dimensions: [buttonWidth, this.BUTTON_HEIGHT, 0],
-				text: "Yes",
-				lineHeight: this.BUTTON_HEIGHT - 0.05,
-				localAnimation: true,
-			}),
-		});
-
-		this.btAbstain = Entities.addEntity({
-			type: "Empty",
-			parentID: this.id,
-			localPosition: [0, -((this.BUTTON_HEIGHT / 2) + 0.05), 0.0],
-			ignorePickIntersection: true,
-			grab: { grabbable: false },
-			script: Script.resolvePath("./button.js"),
-			userData: JSON.stringify({
-				backgroundColor: this.COLORS.button_bg,
-				textColor: this.COLORS.button_fg,
-				dimensions: [buttonWidth, this.BUTTON_HEIGHT, 0],
-				text: "Abstain",
-				lineHeight: this.BUTTON_HEIGHT - 0.05,
-				localAnimation: true,
-			}),
-		});
-
-		this.btNo = Entities.addEntity({
-			type: "Empty",
-			parentID: this.id,
-			localPosition: [buttonWidth + buttonPadding, -((this.BUTTON_HEIGHT / 2) + 0.05), 0.0],
-			ignorePickIntersection: true,
-			grab: { grabbable: false },
-			script: Script.resolvePath("./button.js"),
-			userData: JSON.stringify({
-				backgroundColor: this.COLORS.button_bg_no,
-				textColor: this.COLORS.button_fg,
-				dimensions: [buttonWidth, this.BUTTON_HEIGHT, 0],
-				text: "No",
-				lineHeight: this.BUTTON_HEIGHT - 0.05,
-				localAnimation: true,
+				lineHeight: 0.12,
 			}),
 		});
 	}
 
 	unload() {
+		Entities.deleteEntity(this.btFinishRound);
 		Entities.deleteEntity(this.lbTopic);
-		Entities.deleteEntity(this.cbAnonymous);
+
+        for (const button of this.optionButtons.keys()) {
+            Entities.deleteEntity(button);
+        }
+
+        for (const { label } of this.castVotes.values()) {
+            Entities.deleteEntity(label);
+        }
 
 		Messages.messageReceived.disconnect(this.#messageCallback);
 	}
@@ -302,36 +242,17 @@ module.exports = (class {
 	uiMsg(msg, sender) {
 		if (msg.source_id === this.id) { return; }
 
-		if (
-			msg.target_id === this.cbAnonymous &&
-			msg.set_properties?.checked !== undefined
-		) {
-			if (sender === this.managerID) {
-				this.anonymousVoting = msg.set_properties.checked;
-			} else {
-				Messages.sendMessage("WorldUI", JSON.stringify({
-					source_id: this.id,
-					target_id: this.cbAnonymous,
-					set_properties: { checked: this.anonymousVoting },
-				}));
-			}
-		}
-
-		if (msg.target_id === this.btYes && msg.click) {
-			this.vote(sender, sender, "yes");
-		}
-
-		if (msg.target_id === this.btAbstain && msg.click) {
-			this.vote(sender, sender, "abstain");
-		}
-
-		if (msg.target_id === this.btNo && msg.click) {
-			this.vote(sender, sender, "no");
-		}
-
 		if (sender === this.managerID && msg.target_id === this.btFinishRound && msg.click) {
 			this.finishRound();
 		}
+
+        const avatar = AvatarManager.getAvatar(sender);
+        const name = avatar.sessionDisplayName ? avatar.sessionDisplayName : avatar.displayName;
+        const option = this.optionButtons.get(msg.target_id);
+
+        if (option && msg.click) {
+            this.vote(sender, name, option);
+        }
 	}
 
 	#messageCallback = (channel, rawMsg, sender, _local) => {
@@ -342,11 +263,13 @@ module.exports = (class {
 
 			if (msg.action !== "send_chat_message") { return; }
 
-			const topicMatch = msg.message.match(/^voting-topic: (.+)/i);
+			const match = msg.message.match(/^voting-topic(?:\((.+)\))?: (.+)/i);
 
-			if (topicMatch) {
-				this.topicText = topicMatch[1];
-				this.resetVotes();
+			if (match) {
+				this.topicText = match[2];
+				this.resetVotes(
+                    match[1]?.split(";")?.map(x => x.trim()) ?? ["Yes", "Abstain", "No"]
+                );
 			}
 		}
 	};
