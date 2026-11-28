@@ -56,6 +56,7 @@ module.exports = (class {
 
     /** @type {Uuid} */
     btFinishRound;
+
     /** @type {Uuid} */
     cbAnonymous;
     /** @type {boolean} */
