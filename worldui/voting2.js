@@ -23,7 +23,7 @@ module.exports = (class {
     TOPIC_WIDTH = 4;
 
     /** @type {number} */
-    TOPIC_HEIGHT = 2;
+    TOPIC_HEIGHT = 4;
 
     /** @type {number} */
     BUTTON_HEIGHT = 0.4;
