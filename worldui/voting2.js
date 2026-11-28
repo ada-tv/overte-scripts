@@ -353,7 +353,7 @@ module.exports = (class {
 
             if (msg.action !== "send_chat_message") { return; }
 
-            const match = msg.message.match(/^voting-topic(?:\((.+)\))?: (.+)/i);
+            const match = msg.message.match(/^voting-topic(?:\((.+)\))?: (.+)/is);
 
             if (match) {
                 this.topicText = match[2];
