@@ -20,7 +20,7 @@ ContextMenu.registerActionSet("voting2", [
 
 const entity = Entities.addEntity({
 	type: "Empty",
-	position: Vec3.sum(MyAvatar.position, Vec3.multiplyQbyV(MyAvatar.orientation, [0, 1, -2])),
+	position: Vec3.sum(MyAvatar.position, Vec3.multiplyQbyV(MyAvatar.orientation, [0, 0, -2])),
 	rotation: MyAvatar.orientation,
 	grab: { grabbable: false },
 	ignorePickIntersection: true,

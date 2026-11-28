@@ -34,6 +34,8 @@
 
 		this.control = Entities.addEntity({
 			type: "Box",
+			fadeInMode: "disabled",
+			fadeOutMode: "disabled",
 			parentID: this.id,
 			localDimensions: [0.1, 0.1, -0.01],
 			localPosition: [0.0, 0.0, 0.005],
@@ -46,6 +48,8 @@
 
 		this.check = Entities.addEntity({
 			type: "PolyLine",
+			fadeInMode: "disabled",
+			fadeOutMode: "disabled",
 			visible: this.checked,
 			parentID: this.id,
 			localDimensions: [0.1, 0.1, 0.1],
@@ -69,6 +73,8 @@
 
 		if (typeof(this.data.text) === "string") {
 			this.text = Entities.addEntity({
+				fadeInMode: "disabled",
+				fadeOutMode: "disabled",
 				type: "Text",
 				parentID: this.id,
 				text: this.data.text ?? "Checkbox",
