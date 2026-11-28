@@ -12,6 +12,7 @@
 	/** @type {boolean} */ checked = false;
 	/** @type {number} */ animTime = 1.0;
 	/** @type {boolean} */ localOnly = false;
+	/** @type {boolean} */ disabled = false;
 
 	preload(id) {
 		this.id = id;
@@ -112,6 +113,13 @@
 		if (Object.hasOwn(props, "text")) {
 			Entities.editEntity(this.text, { text: props.text });
 		}
+
+		if (Object.hasOwn(props, "disabled")) {
+			this.disabled = props.disabled;
+			Entities.editEntity(this.control, {
+				color: this.disabled ? "#aaaaaa" : "#eeeeee",
+			});
+		}
 	}
 
 	unload() {
@@ -140,7 +148,7 @@
 	};
 
 	#pressCallback = (id, event) => {
-		if ((id == this.control || id == this.text) && event.isPrimaryButton) {
+		if ((id == this.control || id == this.text) && event.isPrimaryButton && !this.disabled) {
 			Messages.sendMessage("WorldUI", JSON.stringify({
 				target_id: this.id,
 				target_name: this.name,

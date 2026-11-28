@@ -130,6 +130,12 @@ module.exports = (class {
             });
         }
 
+        Messages.sendMessage("WorldUI", JSON.stringify({
+            source_id: this.id,
+            target_id: this.cbAnonymous,
+            set_properties: { disabled: true },
+        }));
+
         this.castVotes = new Map();
         this.canVote = true;
 
@@ -140,6 +146,12 @@ module.exports = (class {
         if (!this.canVote) { return; }
 
         this.canVote = false;
+
+        Messages.sendMessage("WorldUI", JSON.stringify({
+            source_id: this.id,
+            target_id: this.cbAnonymous,
+            set_properties: { disabled: false },
+        }));
 
         /** @type {Map<string, number>} */
         let votes = new Map();
