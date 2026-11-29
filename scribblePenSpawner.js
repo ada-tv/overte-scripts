@@ -4,6 +4,7 @@
     PEN_USERDATA = {
         autoCleanup: true,
         strokeWidth: 0.01,
+        lifetime: 5 * 60,
     };
 
     PEN_PROPERTIES = {
@@ -13,7 +14,6 @@
         modelURL: Script.resolvePath("assets/scribblePen.glb"),
         script: Script.resolvePath("scribblePen.js"),
         dimensions: [0.022 * 1.5, 0.022 * 1.5, 0.2 * 1.5],
-        lifetime: 5 * 60,
         useOriginalPivot: true,
     };
 
@@ -54,6 +54,7 @@
 
         Entities.addEntity({
             ...this.PEN_PROPERTIES,
+            lifetime: this.PEN_USERDATA.lifetime,
             position,
             rotation,
             userData: JSON.stringify({
@@ -70,6 +71,11 @@
             grab: { grabbable: false },
             ignorePickIntersection: true,
         });
+
+        let { userData } = Entities.getEntityProperties(this.id, "userData");
+        userData = JSON.parse(userData);
+
+        this.PEN_USERDATA = { ...this.PEN_USERDATA, userData };
 
         const buttonSize = 0.05;
         const buttonPadding = 0.01;
